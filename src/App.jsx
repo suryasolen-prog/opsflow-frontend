@@ -615,6 +615,12 @@ function App() {
   }, [token])
 
   useEffect(() => {
+    if (token && activeView === 'Users' && isAdmin) {
+      loadAdminUsers()
+    }
+  }, [token, activeView, isAdmin])
+
+  useEffect(() => {
     if (!token || !selectedProjectId) return
 
     loadTasks(selectedProjectId)
