@@ -54,6 +54,17 @@ function App() {
   const [projects, setProjects] = useState([])
   const [tasks, setTasks] = useState([])
   const [users, setUsers] = useState([])
+  const [adminUsers, setAdminUsers] = useState([])
+  const [newUserName, setNewUserName] = useState('')
+  const [newUserEmail, setNewUserEmail] = useState('')
+  const [newUserPassword, setNewUserPassword] = useState('')
+  const [newUserRole, setNewUserRole] = useState('DEVELOPER')
+  const [userFormOpen, setUserFormOpen] = useState(false)
+  const [userListLoading, setUserListLoading] = useState(false)
+  const [userSubmitting, setUserSubmitting] = useState(false)
+  const [userActionId, setUserActionId] = useState(null)
+  const [resetUserId, setResetUserId] = useState(null)
+  const [resetPasswordValue, setResetPasswordValue] = useState('')
   const [members, setMembers] = useState([])
 
   const [selectedProjectId, setSelectedProjectId] = useState('')
@@ -300,12 +311,26 @@ function App() {
     }
   }
 
+  const loadAdminUsers = async () => {
+    if (!isAdminRef.current) return
+    setUserListLoading(true)
+    try {
+      const data = await apiRequest('/api/users')
+      setAdminUsers(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setError(err.message || 'Unable to load users.')
+    } finally {
+      setUserListLoading(false)
+    }
+  }
+
   const refreshData = async () => {
     setError('')
     setNotice('')
 
     await loadProjects()
     await loadUsers()
+    if (isAdminRef.current) await loadAdminUsers()
   }
 
   const login = async event => {
@@ -361,6 +386,79 @@ function App() {
 
     setError('')
     setNotice('')
+  }
+
+  const createUser = async event => {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    setUserSubmitting(true)
+    try {
+      await apiRequest('/api/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newUserName.trim(),
+          email: newUserEmail.trim(),
+          password: newUserPassword,
+          role: newUserRole
+        })
+      })
+      setNewUserName('')
+      setNewUserEmail('')
+      setNewUserPassword('')
+      setNewUserRole('DEVELOPER')
+      setUserFormOpen(false)
+      setNotice('User created successfully.')
+      await loadAdminUsers()
+      await loadUsers()
+    } catch (err) {
+      setError(err.message || 'Unable to create user.')
+    } finally {
+      setUserSubmitting(false)
+    }
+  }
+
+  const deleteUser = async user => {
+    const isCurrentUser = String(user.email || '').toLowerCase() === currentUserEmail
+    if (isCurrentUser) {
+      setError('You cannot delete the account you are currently using.')
+      return
+    }
+    if (!window.confirm(`Delete the account for ${user.name || user.email}? This cannot be undone.`)) return
+    setError('')
+    setNotice('')
+    setUserActionId(user.id)
+    try {
+      await apiRequest(`/api/users/${user.id}`, { method: 'DELETE' })
+      setNotice('User deleted successfully.')
+      await loadAdminUsers()
+      await loadUsers()
+    } catch (err) {
+      setError(err.message || 'Unable to delete user. They may still be linked to project data.')
+    } finally {
+      setUserActionId(null)
+    }
+  }
+
+  const resetUserPassword = async event => {
+    event.preventDefault()
+    if (!resetUserId) return
+    setError('')
+    setNotice('')
+    setUserActionId(resetUserId)
+    try {
+      await apiRequest(`/api/users/${resetUserId}/password`, {
+        method: 'PUT',
+        body: JSON.stringify({ newPassword: resetPasswordValue })
+      })
+      setNotice('User password reset successfully.')
+      setResetUserId(null)
+      setResetPasswordValue('')
+    } catch (err) {
+      setError(err.message || 'Unable to reset user password.')
+    } finally {
+      setUserActionId(null)
+    }
   }
 
   const createProject = async event => {
@@ -615,6 +713,12 @@ function App() {
   }, [token])
 
   useEffect(() => {
+    if (token && activeView === 'Users' && isAdmin) {
+      loadAdminUsers()
+    }
+  }, [token, activeView, isAdmin])
+
+  useEffect(() => {
     if (!token || !selectedProjectId) return
 
     loadTasks(selectedProjectId)
@@ -705,7 +809,8 @@ function App() {
             'Overview',
             'Projects',
             'Tasks',
-            'Team Members'
+            'Team Members',
+            ...(isAdmin ? ['Users'] : [])
           ].map(view => (
             <button
               key={view}
@@ -724,6 +829,7 @@ function App() {
               {view === 'Projects' && '▣'}
               {view === 'Tasks' && '☷'}
               {view === 'Team Members' && '♙'}
+              {view === 'Users' && '♧'}
               <span>{view}</span>
             </button>
           ))}
@@ -1548,6 +1654,109 @@ function App() {
                   </div>
                 )}
               </>
+            )}
+          </section>
+        )}
+
+        {activeView === 'Users' && isAdmin && (
+          <section className="page-section">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">ADMINISTRATION</p>
+                <h2>User Management</h2>
+                <p>Create accounts, review roles and manage user access.</p>
+              </div>
+              <button className="primary-button" onClick={() => setUserFormOpen(open => !open)}>
+                {userFormOpen ? 'Cancel' : '+ Add user'}
+              </button>
+            </div>
+
+            {userFormOpen && (
+              <form className="task-form user-create-form" onSubmit={createUser}>
+                <h3>Create a user account</h3>
+                <div className="task-form-grid">
+                  <div>
+                    <label htmlFor="newUserName">Full name</label>
+                    <input id="newUserName" value={newUserName} onChange={e => setNewUserName(e.target.value)} placeholder="Enter full name" required />
+                  </div>
+                  <div>
+                    <label htmlFor="newUserEmail">Email address</label>
+                    <input id="newUserEmail" type="email" value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} placeholder="name@example.com" required />
+                  </div>
+                  <div>
+                    <label htmlFor="newUserPassword">Temporary password</label>
+                    <input id="newUserPassword" type="password" value={newUserPassword} onChange={e => setNewUserPassword(e.target.value)} minLength="8" autoComplete="new-password" placeholder="At least 8 characters" required />
+                  </div>
+                  <div>
+                    <label htmlFor="newUserRole">Account role</label>
+                    <select id="newUserRole" value={newUserRole} onChange={e => setNewUserRole(e.target.value)}>
+                      <option value="ADMIN">Admin</option>
+                      <option value="MANAGER">Manager</option>
+                      <option value="DEVELOPER">Developer</option>
+                      <option value="TESTER">Tester</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-actions">
+                  <button className="primary-button" disabled={userSubmitting}>{userSubmitting ? 'Creating...' : 'Create user'}</button>
+                  <button type="button" className="outline-button" onClick={() => setUserFormOpen(false)}>Cancel</button>
+                </div>
+              </form>
+            )}
+
+            <div className="user-management-summary">
+              <strong>{adminUsers.length}</strong>
+              <span>{adminUsers.length === 1 ? 'registered user' : 'registered users'}</span>
+            </div>
+
+            {userListLoading ? (
+              <div className="empty-state"><h3>Loading users...</h3></div>
+            ) : adminUsers.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">♙</div>
+                <h3>No users found</h3>
+                <p>Create an account to add someone to OpsFlow.</p>
+              </div>
+            ) : (
+              <div className="user-management-list">
+                {adminUsers.map(user => {
+                  const isCurrentUser = String(user.email || '').toLowerCase() === currentUserEmail
+                  return (
+                    <article className="user-management-card" key={user.id}>
+                      <div className="user-management-main">
+                        <div className="user-management-avatar">{(user.name || user.email || 'U').charAt(0).toUpperCase()}</div>
+                        <div className="user-management-details">
+                          <h3>{user.name || 'Unnamed user'}</h3>
+                          <p>{user.email}</p>
+                          <span className="user-role-pill">{user.role || 'USER'}</span>
+                        </div>
+                      </div>
+                      <div className="user-management-actions">
+                        <button className="outline-button" onClick={() => {
+                          setResetUserId(resetUserId === user.id ? null : user.id)
+                          setResetPasswordValue('')
+                        }}>Reset password</button>
+                        <button className="danger-button" disabled={isCurrentUser || userActionId === user.id} title={isCurrentUser ? 'You cannot delete your own account' : 'Delete user'} onClick={() => deleteUser(user)}>
+                          {userActionId === user.id ? 'Please wait...' : 'Delete'}
+                        </button>
+                      </div>
+                      {resetUserId === user.id && (
+                        <form className="user-reset-form" onSubmit={resetUserPassword}>
+                          <label htmlFor={`resetPassword-${user.id}`}>New password for {user.name || user.email}</label>
+                          <input id={`resetPassword-${user.id}`} type="password" value={resetPasswordValue} onChange={e => setResetPasswordValue(e.target.value)} minLength="8" autoComplete="new-password" placeholder="At least 8 characters" required />
+                          <div className="form-actions">
+                            <button className="primary-button" disabled={userActionId === user.id}>Save new password</button>
+                            <button type="button" className="outline-button" onClick={() => {
+                              setResetUserId(null)
+                              setResetPasswordValue('')
+                            }}>Cancel</button>
+                          </div>
+                        </form>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
             )}
           </section>
         )}
