@@ -1,16 +1,81 @@
-# React + Vite
+# OpsFlow Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+OpsFlow is a web application for managing projects, tasks, and project teams. This repository contains the React frontend; the REST API is maintained separately in the [OpsFlow backend repository](https://github.com/suryasolen-prog/opsflow-backend).
 
-Currently, two official plugins are available:
+## Live application
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Production: https://opsflow-frontend-omega.vercel.app/
+- Backend API: https://opsflow-backend-pkrq.onrender.com
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Sign in using the backend authentication service.
+- View the project and task overview.
+- Browse projects and their tasks.
+- View project team members.
+- Role-aware application navigation and user-management screens.
+- Admin user-management interface for listing users, creating users, deleting users, and resetting passwords.
 
-## Expanding the Oxlint configuration
+The backend enforces authorization for protected operations. Frontend visibility alone is not a security control.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Technology stack
+
+- React 19
+- Vite
+- JavaScript (ES modules)
+- Oxlint
+- CSS and browser APIs
+
+## Requirements
+
+- Node.js (current LTS recommended)
+- npm
+
+## Run locally
+
+1. Clone this repository and enter its directory.
+2. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Create a `.env` file in the project root and set the backend URL:
+
+   ```env
+   VITE_API_URL=http://localhost:8080
+   ```
+
+   For a deployed backend, use its HTTPS base URL instead.
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open the local URL printed by Vite in your terminal.
+
+## Available commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the local development server |
+| `npm run build` | Create a production build |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run Oxlint |
+
+Before deploying, run:
+
+```bash
+npm run lint
+npm run build
+```
+
+## Deployment
+
+The production frontend is deployed on Vercel. Configure `VITE_API_URL` in the Vercel project environment variables for the environments being deployed. The value should be the backend base URL, without exposing database credentials or JWT signing secrets.
+
+## Related repository
+
+- Backend source and API documentation: https://github.com/suryasolen-prog/opsflow-backend
