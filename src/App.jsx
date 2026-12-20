@@ -142,6 +142,13 @@ function App() {
     String(member.userEmail || '').toLowerCase() === currentUserEmail
   )
 
+  const canManageProject = canManageMembers
+  const canCreateTasks = canManageProject
+  const canEditTask = task => canManageProject || (
+    String(task.assigneeEmail || '').toLowerCase() === currentUserEmail &&
+    Boolean(currentUserEmail)
+  )
+
   // Show every eligible user returned by the backend.
   // Do not hide accounts just because their names contain "test".
   const availableTeamUsers = sortedUsers.filter(user =>
@@ -981,12 +988,14 @@ function App() {
                     {duplicateCleanupRunning ? 'Cleaning duplicates...' : 'Remove duplicate projects'}
                   </button>
                 )}
-                <button
-                  className="primary-button"
-                  onClick={() => setShowProjectForm(value => !value)}
-                >
-                  {showProjectForm ? 'Cancel' : '+ New project'}
-                </button>
+                {canManageProject && (
+                  <button
+                    className="primary-button"
+                    onClick={() => setShowProjectForm(value => !value)}
+                  >
+                    {showProjectForm ? 'Cancel' : '+ New project'}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1083,12 +1092,14 @@ function App() {
                 <h2>Tasks</h2>
               </div>
 
-              <button
-                className="primary-button"
-                onClick={() => setShowTaskForm(value => !value)}
-              >
-                {showTaskForm ? 'Cancel' : '+ New task'}
-              </button>
+              {canCreateTasks && (
+                <button
+                  className="primary-button"
+                  onClick={() => setShowTaskForm(value => !value)}
+                >
+                  {showTaskForm ? 'Cancel' : '+ New task'}
+                </button>
+              )}
             </div>
 
             <div className="project-selector">
@@ -1109,7 +1120,7 @@ function App() {
               </select>
             </div>
 
-            {showTaskForm && (
+            {canCreateTasks && showTaskForm && (
               <form
                 className="task-form"
                 onSubmit={createTask}
@@ -1378,21 +1389,26 @@ function App() {
                           </div>
                         </div>
 
-                        <div className="task-card-actions">
-                          <button
-                            className="outline-button"
-                            onClick={() => startEditingTask(task)}
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            className="danger-button"
-                            onClick={() => deleteTask(task.id)}
-                          >
-                            Delete
-                          </button>
-                        </div>
+                        {(canEditTask(task) || canManageProject) && (
+                          <div className="task-card-actions">
+                            {canEditTask(task) && (
+                              <button
+                                className="outline-button"
+                                onClick={() => startEditingTask(task)}
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {canManageProject && (
+                              <button
+                                className="danger-button"
+                                onClick={() => deleteTask(task.id)}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </>
                     )}
                   </article>
